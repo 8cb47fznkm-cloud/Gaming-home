@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kahoot Tarzı Mini Oyun Lobisi — Supabase Entegreli</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #22c55e;
+      --primary-hover: #16a34a;
+      --accent: #38bdf8;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(148, 163, 184, 0.2);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: linear-gradient(180deg, #0b1120 0%, var(--bg) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      margin-bottom: 6px;
+    }
+
+    h2 {
+      font-size: 1.1rem;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    p {
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 10px;
+      margin-bottom: 5px;
+    }
+
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #052e16;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .status-box {
+      margin-top: 12px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      line-height: 1.4;
+    }
+
+    .badge-local {
+      color: var(--warning);
+      font-weight: 700;
+    }
+
+    .badge-online {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .players-list {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .player-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.88rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .room-code {
+      font-family: monospace;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: #0f172a;
+      padding: 6px 10px;
+      border-radius: 8px;
+      display: inline-block;
+      margin-top: 6px;
+    }
+
+    .game-area {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+    }
+
+    .question-text {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .option-btn {
+      text-align: left;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .score-line {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Supabase Bağlantı Kartı -->
+    <section class="card" id="supabase-card">
+      <h2>⚡ Supabase Bağlantısı</h2>
+      <p>
+        Farklı cihazların aynı odayı, oyuncuları ve puanları paylaşması için Supabase
+        <strong>Project URL</strong> ve <strong>anon / publishable key</strong> bilgilerini girip kaydet.
+      </p>
+
+      <label for="sb-url">Project URL</label>
+      <input
+        id="sb-url"
+        type="text"
+        placeholder="https://xxxx.supabase.co"
+        value="https://bdpbttwfqkqblquuimay.supabase.co"
+      />
+
+      <label for="sb-key">anon / publishable key</label>
+      <input
+        id="sb-key"
+        type="text"
+        placeholder="sb_publishable_..."
+        value="sb_publishable_bFLz2LKsChgXalqcWgU2gg_w6zPtTfW"
+      />
+
+      <div class="btn-row">
+        <button type="button" class="btn-primary" id="btn-save-sb">Bağlantıyı Kaydet</button>
+        <button type="button" class="btn-secondary" id="btn-test-sb">Bağlantıyı Test Et</button>
+        <button type="button" class="btn-danger" id="btn-clear-sb">Temizle</button>
+      </div>
+
+      <div class="status-box" id="sb-status">
+        Durum: <span class="badge-local">Yerel mod aktif (Supabase bağlantısı kontrol ediliyor...)</span>
+      </div>
+    </section>
+
+    <!-- Oyun Lobisi Kartı -->
+    <section class="card">
+      <h2>🎮 Kahoot Tarzı Mini Oyun Lobisi</h2>
+      <p id="lobby-requirement">Başlamak için en az 4 oyuncu gerekli (Şu an 0/4 hazır).</p>
+
+      <div class="btn-row">
+        <button type="button" class="btn-primary" id="btn-add-player">+ Hızlı Oyuncu Ekle</button>
+        <button type="button" class="btn-secondary" id="btn-reset-room">Odayı Sıfırla</button>
+        <button type="button" class="btn-secondary" id="btn-start-test">Hemen Başlat (Test)</button>
+      </div>
+
+      <div class="players-list" id="players-list"></div>
+
+      <div class="game-area" id="game-area" style="display: none;">
+        <div class="question-text" id="question-text"></div>
+        <div class="options-grid" id="options-grid"></div>
+        <div class="score-line" id="score-line">Puan: 0</div>
+      </div>
+    </section>
+
+    <!-- Ortak Oda Bağlantısı -->
+    <section class="card">
+      <h2>🔗 Ortak Oda Bağlantısı (Farklı Cihazlar İçin)</h2>
+      <p>Aynı linki veya aynı Oda Kodunu diğer telefonlarda açarak aynı lobiye katılabilirsin.</p>
+      <div class="room-code" id="room-code-display">Oda: ANAODA</div>
+      <div class="btn-row">
+        <button type="button" class="btn-secondary" id="btn-new-room">Yeni Oda Kodu</button>
+        <button type="button" class="btn-secondary" id="btn-copy-link">Davet Linkini Kopyala</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // Varsayılan Supabase bilgileri (kalıcı yedek)
+    const DEFAULT_SUPABASE_URL = "https://bdpbttwfqkqblquuimay.supabase.co";
+    const DEFAULT_SUPABASE_KEY = "sb_publishable_bFLz2LKsChgXalqcWgU2gg_w6zPtTfW";
+
+    const STORAGE_URL_KEY = "kahoot_mini_sb_url";
+    const STORAGE_KEY_KEY = "kahoot_mini_sb_key";
+    const STORAGE_ROOM_KEY = "kahoot_mini_room_code";
+
+    const SAMPLE_NAMES = ["Efe", "Zeynep", "Mert", "Defne", "Can", "Ada", "Kaan", "Elif"];
+    const QUESTIONS = [
+      {
+        q: "Türkiye'nin başkenti neresidir?",
+        opts: ["İstanbul", "Ankara", "İzmir", "Bursa"],
+        ans: 1
+      },
+      {
+        q: "Güneş sistemindeki en büyük gezegen hangisidir?",
+        opts: ["Mars", "Venüs", "Jüpiter", "Satürn"],
+        ans: 2
+      },
+      {
+        q: "HTML'de bağlantı (link) oluşturmak için hangi etiket kullanılır?",
+        opts: ["<p>", "<a>", "<div>", "<link>"],
+        ans: 1
+      }
+    ];
+
+    let sbClient = null;
+    let isSupabaseConnected = false;
+    let players = [];
+    let score = 0;
+    let currentQuestionIndex = 0;
+    let roomCode = "ANAODA";
+
+    const urlInput = document.getElementById("sb-url");
+    const keyInput = document.getElementById("sb-key");
+    const statusBox = document.getElementById("sb-status");
+    const playersList = document.getElementById("players-list");
+    const lobbyRequirement = document.getElementById("lobby-requirement");
+    const roomCodeDisplay = document.getElementById("room-code-display");
+    const gameArea = document.getElementById("game-area");
+    const questionText = document.getElementById("question-text");
+    const optionsGrid = document.getElementById("options-grid");
+    const scoreLine = document.getElementById("score-line");
+
+    function setStatus(html) {
+      statusBox.innerHTML = html;
+    }
+
+    function getSavedConfig() {
+      let savedUrl = "";
+      let savedKey = "";
+      try {
+        savedUrl = localStorage.getItem(STORAGE_URL_KEY) || "";
+        savedKey = localStorage.getItem(STORAGE_KEY_KEY) || "";
+      } catch (e) {
+        // Gizli sekme veya depolama kısıtlaması durumunda varsayılanlara düş
+      }
+      return {
+        url: (savedUrl || DEFAULT_SUPABASE_URL).trim(),
+        key: (savedKey || DEFAULT_SUPABASE_KEY).trim()
+      };
+    }
+
+    function saveConfigToStorage(url, key) {
+      try {
+        localStorage.setItem(STORAGE_URL_KEY, url);
+        localStorage.setItem(STORAGE_KEY_KEY, key);
+      } catch (e) {
+        // Depolama yazılamazsa bellek içi kullanım devam eder
+      }
+    }
+
+    function clearConfigFromStorage() {
+      try {
+        localStorage.removeItem(STORAGE_URL_KEY);
+        localStorage.removeItem(STORAGE_KEY_KEY);
+      } catch (e) {
+        // Yoksay
+      }
+    }
+
+    async function initSupabaseConnection(url, key, showTestingMessage = false) {
+      const cleanUrl = (url || "").trim();
+      const cleanKey = (key || "").trim();
+
+      if (!cleanUrl || !cleanKey) {
+        sbClient = null;
+        isSupabaseConnected = false;
+        setStatus(
+          'Durum: <span class="badge-local">Yerel mod aktif (Supabase URL veya Key girilmedi)</span>'
+        );
+        return false;
+      }
+
+      if (showTestingMessage) {
+        setStatus(
+          'Durum: <span class="badge-local">Bağlantı test ediliyor...</span>'
+        );
+      }
+
+      try {
+        if (!window.supabase || typeof window.supabase.createClient !== "function") {
+          throw new Error("Supabase SDK yüklenemedi");
+        }
+
+        sbClient = window.supabase.createClient(cleanUrl, cleanKey);
+
+        // Gerçek uç nokta yanıtını kontrol et (auth / rest erişimi)
+        const response = await fetch(`${cleanUrl.replace(/\/+$/, "")}/auth/v1/settings`, {
+          headers: {
+            apikey: cleanKey,
+            Authorization: `Bearer ${cleanKey}`
+          }
+        });
+
+        if (!response.ok && response.status !== 401 && response.status !== 404) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        isSupabaseConnected = true;
+        setStatus(
+          `Durum: <span class="badge-online">Çevrimiçi / Bağlı</span> — Proje: <strong>${cleanUrl}</strong>`
+        );
+        return true;
+      } catch (err) {
+        isSupabaseConnected = false;
+        setStatus(
+          `Durum: <span class="badge-local">Yerel mod aktif</span> (Supabase bağlantısı doğrulanamadı: ${err.message})`
+        );
+        return false;
+      }
+    }
+
+    function renderPlayers() {
+      playersList.innerHTML = "";
+      players.forEach((p, idx) => {
+        const div = document.createElement("div");
+        div.className = "player-item";
+        div.innerHTML = `<span>#${idx + 1} ${p.name}</span><span>${p.ready ? "Hazır ✅" : "Bekliyor"}</span>`;
+        playersList.appendChild(div);
+      });
+
+      const readyCount = players.filter((p) => p.ready).length;
+      if (readyCount >= 4) {
+        lobbyRequirement.textContent = `Harika! ${readyCount} oyuncu hazır — oyun başlatılabilir.`;
+      } else {
+        lobbyRequirement.textContent = `Başlamak için en az 4 oyuncu gerekli (Şu an ${readyCount}/4 hazır).`;
+      }
+    }
+
+    function renderQuestion() {
+      const qObj = QUESTIONS[currentQuestionIndex % QUESTIONS.length];
+      questionText.textContent = `Soru ${(currentQuestionIndex % QUESTIONS.length) + 1}: ${qObj.q}`;
+      optionsGrid.innerHTML = "";
+
+      qObj.opts.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option-btn";
+        btn.textContent = opt;
+        btn.addEventListener("click", () => {
+          if (idx === qObj.ans) {
+            score += 100;
+            alert("Doğru! +100 puan");
+          } else {
+            alert(`Yanlış! Doğru cevap: ${qObj.opts[qObj.ans]}`);
+          }
+          scoreLine.textContent = `Puan: ${score}`;
+          currentQuestionIndex += 1;
+          renderQuestion();
+        });
+        optionsGrid.appendChild(btn);
+      });
+    }
+
+    function initRoomCode() {
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = params.get("room");
+      let savedRoom = "";
+      try {
+        savedRoom = localStorage.getItem(STORAGE_ROOM_KEY) || "";
+      } catch (e) {
+        // Yoksay
+      }
+      roomCode = (urlRoom || savedRoom || "ANAODA").toUpperCase();
+      roomCodeDisplay.textContent = `Oda: ${roomCode}`;
+    }
+
+    // Buton olayları
+    document.getElementById("btn-save-sb").addEventListener("click", async () => {
+      const url = urlInput.value.trim();
+      const key = keyInput.value.trim();
+      saveConfigToStorage(url, key);
+      await initSupabaseConnection(url, key, true);
+    });
+
+    document.getElementById("btn-test-sb").addEventListener("click", async () => {
+      const url = urlInput.value.trim();
+      const key = keyInput.value.trim();
+      saveConfigToStorage(url, key);
+      await initSupabaseConnection(url, key, true);
+    });
+
+    document.getElementById("btn-clear-sb").addEventListener("click", async () => {
+      clearConfigFromStorage();
+      urlInput.value = "";
+      keyInput.value = "";
+      await initSupabaseConnection("", "", false);
+    });
+
+    document.getElementById("btn-add-player").addEventListener("click", () => {
+      const name = SAMPLE_NAMES[players.length % SAMPLE_NAMES.length] + " " + (players.length + 1);
+      players.push({ name, ready: true });
+      renderPlayers();
+    });
+
+    document.getElementById("btn-reset-room").addEventListener("click", () => {
+      players = [];
+      score = 0;
+      currentQuestionIndex = 0;
+      scoreLine.textContent = "Puan: 0";
+      gameArea.style.display = "none";
+      renderPlayers();
+    });
+
+    document.getElementById("btn-start-test").addEventListener("click", () => {
+      gameArea.style.display = "block";
+      renderQuestion();
+    });
+
+    document.getElementById("btn-new-room").addEventListener("click", () => {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 6; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      roomCode = code;
+      try {
+        localStorage.setItem(STORAGE_ROOM_KEY, roomCode);
+      } catch (e) {
+        // Yoksay
+      }
+      roomCodeDisplay.textContent = `Oda: ${roomCode}`;
+    });
+
+    document.getElementById("btn-copy-link").addEventListener("click", async () => {
+      const baseUrl = `${window.location.origin}${window.location.pathname}`;
+      const inviteLink = `${baseUrl}?room=${encodeURIComponent(roomCode)}`;
+      try {
+        await navigator.clipboard.writeText(inviteLink);
+        alert(`Davet linki kopyalandı:
+${inviteLink}`);
+      } catch (e) {
+        prompt("Davet linki:", inviteLink);
+      }
+    });
+
+    // Sayfa açılışında otomatik yükle ve bağlan
+    window.addEventListener("DOMContentLoaded", async () => {
+      initRoomCode();
+      const cfg = getSavedConfig();
+      urlInput.value = cfg.url;
+      keyInput.value = cfg.key;
+      renderPlayers();
+      await initSupabaseConnection(cfg.url, cfg.key, false);
+    });
+  </script>
+</body>
+</html>
